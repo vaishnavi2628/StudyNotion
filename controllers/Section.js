@@ -55,7 +55,7 @@ if(!sectionName||!sectionId){
     });
 }
 
-const section= await Section.findByIdAndUpdate(sectionId,{sectionName},{new:true}),
+const section= await Section.findByIdAndUpdate(sectionId,{sectionName},{new:true})
 return res.status(200).json({
     success:true,
     message:"data updated successfully",
@@ -65,12 +65,7 @@ return res.status(200).json({
   //data vaidation
   //data update
   //return response
-
-
-
-
-
-    }
+ }
     catch(error){
         return res.status(500).json({
             success:false,
@@ -83,12 +78,29 @@ return res.status(200).json({
 
 exports.deleteSection=async(req,res)=>{
     try{
-        //get id
+        //get id- assuming that we are sending ID in params
+        const {sectionId,courseId}= req.params;
+
+        await Section.findByIdAndDelete(sectionId);
+   //delte in course too
+           await Course.findByIdAndUpdate(courseId,{
+            $pull:{
+                courseContent:sectionId,
+            },
+           },{new:true});
         //use find by id and deleye
         //return rsponse
-        
+        return res.status(200).json({
+            success:true,
+            message:"Section deleted successfully",
+        });
+
     }
     catch(error){
-
+      return res.status(500).json({
+        success:false,
+        message:"unable to delete section,please try again",
+        error:error.message,
+      })
     }
 }
