@@ -1,144 +1,129 @@
-
-const SubSection=require("../models/SubSection");
-const Section=require("../models/Section");
+// Import necessary modules
+const Section = require("../models/Section");
+const SubSection = require("../models/SubSection");
 const { uploadImageToCloudinary } = require("../utils/imageUploader");
-const { UploadStream } = require("cloudinary");
-require("dotenv").config();
-/// create SubSection
 
-exports.createSubSection = async(req,res)=>{
-  try{
-    //data fetch from req body
-    const{sectionId, title,timeDuration, description }=req.body;
-
-
-    //extract file/video
-    const video= req.files.videoFile;
-    if(!sectionId||!title||!timeDuration||!description||!video){
-        return res.status(400).json({
-            success:false,
-            message:"All fields are required",
-        });
-    }
-    const uploadDetails= await uploadImageToCloudinary(video,process.env.FOLDER_NAME);
-
-    const SubSectionDetails= await SubSection.create({
-        title:title,
-        timeDuration:timeDuration,
-        description:description,
-        videoUrl:uploadDetails.secure_url,
-    });
-
-    const updatedSection= await Section.findByIdAndUpdate({_id:sectionId},{
-        $push:{
-            subSection:SubSectionDetails._id,
-        }
-    },{new:true}).populate("subSection");
-    console.log(updatedSection);
-
-
-    //log updated sucteion here ,after adding populate
-
-
-
-    //validation
-    //upload video to cloudinary
-
-    //create subsection
-    //push subsection id in object id
-
-    //retunr res
-    return res.status(200).json({
-        success:true,
-        message:"Sub Section created successfully",
-        updatedSection,
-    });
-
-  }
-  catch(error){
-     return res.status(500).json({
-        success:false,
-        message:"Internal server error",
-        error:error.message,
-     });
-  }
-};
-
-//update SubSection
-
-exports.updateSubSection= async(req,res)=>{
-    try{
-        const{subSectionId, title,timeDuration, description }=req.body;
-            //extract file/video
-    const video= req.files.videoFile;
-    if(!sectionId||!title||!timeDuration||!description||!video){
-        return res.status(400).json({
-            success:false,
-            message:"All fields are required",
-        });
-    }
-    const uploadDetails= await uploadImageToCloudinary(video,process.env.FOLDER_NAME);
-    const updateDetails= await SubSection.findByIdAndUpdate(subSectionId,{
-        title:title,
-        timeDuration:timeDuration,
-        description:description,
-        videoUrl:uploadDetails.secure_url,
-
-    },{new:true});
-
-    return res.status(200).json({
-        success:true,
-        message:"SUB SECTION UPDATED SUCCESSFULLYT",
-    });
-
-    }
-    catch(error){
-       return res.status(500).json({
-        success:false,
-        message:"UPDATION OF SECTION FAILED",
-        error:error.message,
-       });
-           
-    }
-}
-//delete SubSection
-exports.deleteSubSection = async (req, res) => {
+// Create a new sub-section for a given section
+exports.createSubSection = async (req, res) => {
     try {
+      // Extract necessary information from the request body
+      const { sectionId, title, description } = req.body
+      const video = req.files.video
   
-      const { subSectionId, sectionId } = req.body;
+      // Check if all necessary fields are provided
+      if (!sectionId || !title || !description || !video) {
+        return res
+          .status(404)
+          .json({ success: false, message: "All Fields are Required" })
+      }
+      console.log(video)
   
-      // delete subsection
-      const deletedSubSection = await SubSection.findByIdAndDelete(subSectionId);
+      // Upload the video file to Cloudinary
+      const uploadDetails = await uploadImageToCloudinary(
+        video,
+        process.env.FOLDER_NAME
+      )
+      console.log(uploadDetails)
+      // Create a new sub-section with the necessary information
+      const SubSectionDetails = await SubSection.create({
+        title: title,
+        timeDuration: `${uploadDetails.duration}`,
+        description: description,
+        videoUrl: uploadDetails.secure_url,
+      })
   
-      if (!deletedSubSection) {
+      // Update the corresponding section with the newly created sub-section
+      const updatedSection = await Section.findByIdAndUpdate(
+        { _id: sectionId },
+        { $push: { subSection: SubSectionDetails._id } },
+        { new: true }
+      ).populate("subSection")
+  
+      // Return the updated section in the response
+      return res.status(200).json({ success: true, data: updatedSection })
+    } catch (error) {
+      // Handle any errors that may occur during the process
+      console.error("Error creating new sub-section:", error)
+      return res.status(500).json({
+        success: false,
+        message: "Internal server error",
+        error: error.message,
+      })
+    }
+  }
+  
+  exports.updateSubSection = async (req, res) => {
+    try {
+      const { sectionId, title, description } = req.body
+      const subSection = await SubSection.findById(sectionId)
+  
+      if (!subSection) {
         return res.status(404).json({
           success: false,
           message: "SubSection not found",
-        });
+        })
       }
   
-      // remove subsection reference from section
-      const updatedSection = await Section.findByIdAndUpdate(
-        sectionId,
+      if (title !== undefined) {
+        subSection.title = title
+      }
+  
+      if (description !== undefined) {
+        subSection.description = description
+      }
+      if (req.files && req.files.video !== undefined) {
+        const video = req.files.video
+        const uploadDetails = await uploadImageToCloudinary(
+          video,
+          process.env.FOLDER_NAME
+        )
+        subSection.videoUrl = uploadDetails.secure_url
+        subSection.timeDuration = `${uploadDetails.duration}`
+      }
+  
+      await subSection.save()
+  
+      return res.json({
+        success: true,
+        message: "Section updated successfully",
+      })
+    } catch (error) {
+      console.error(error)
+      return res.status(500).json({
+        success: false,
+        message: "An error occurred while updating the section",
+      })
+    }
+  }
+  
+  exports.deleteSubSection = async (req, res) => {
+    try {
+      const { subSectionId, sectionId } = req.body
+      await Section.findByIdAndUpdate(
+        { _id: sectionId },
         {
           $pull: {
             subSection: subSectionId,
           },
-        },
-        { new: true }
-      );
+        }
+      )
+      const subSection = await SubSection.findByIdAndDelete({ _id: subSectionId })
   
-      return res.status(200).json({
+      if (!subSection) {
+        return res
+          .status(404)
+          .json({ success: false, message: "SubSection not found" })
+      }
+  
+      return res.json({
         success: true,
         message: "SubSection deleted successfully",
-        data: updatedSection,
-      });
-  
+      })
     } catch (error) {
+      console.error(error)
       return res.status(500).json({
         success: false,
-        message: "Deletion of subsection failed",
-        error: error.message,
-      });
+        message: "An error occurred while deleting the SubSection",
+      })
     }
-  };
+  }
