@@ -11,7 +11,7 @@ exports.connect= ()=>{
         console.log("Db Connection failed");
         console.error(error);
         process.exit(1);
-    })
+    });
 };
 
 
